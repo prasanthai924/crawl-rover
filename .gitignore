@@ -9,3 +9,7 @@ rover/data/
 __pycache__/
 *.pyc
 .DS_Store
+
+# build output
+node_modules/
+dist/

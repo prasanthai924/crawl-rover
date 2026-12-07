@@ -1,3 +1,7 @@
+> **Archived (Dec 2026).** This was the first design: a 6-wheel camera rover on a Pi 3 + Pico.
+> The project moved to small ESP32 sensor rovers (see the main [README](../../README.md)).
+> Kept for reference; nothing here is maintained.
+
 # Crawl Rover
 
 A ~$200, 30 cm, 3D-printable rocker-bogie rover that patrols a crawl space, photographs it,

@@ -1,0 +1,20 @@
+{
+  "name": "crawl-rover",
+  "private": true,
+  "type": "module",
+  "description": "Camera-free sensor rovers for crawl space moisture monitoring",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "sim": "npm run build && node tools/serve.mjs",
+    "test": "npm run build && node --test \"dist/**/*.test.js\"",
+    "headless": "npm run build && node dist/sim/src/headless.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}

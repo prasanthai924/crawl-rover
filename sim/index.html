@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Crawl Rover simulator</title>
+  <style>
+    :root {
+      --bg: #f6f5f2; --panel: #ffffff; --ink: #1f2328; --muted: #6b7079; --line: #dcdad4;
+      --accent: #2f6fdf; --warn: #c2410c; --ok: #15803d;
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #16181c; --panel: #1f2228; --ink: #e8e6e1; --muted: #9aa0a8; --line: #33373e; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+    header { padding: 14px 20px 6px; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+    header h1 { font-size: 18px; margin: 0; }
+    header p { margin: 0; color: var(--muted); }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 10px 20px 20px; }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+    canvas { width: 100%; display: block; border-radius: 8px; cursor: crosshair; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; }
+    .controls label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+    button, select, input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { color: var(--warn); }
+    input[type="number"] { width: 70px; }
+    .side { display: flex; flex-direction: column; gap: 12px; }
+    .stats { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
+    .stats dt { color: var(--muted); }
+    .stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+    .state { font-weight: 600; }
+    .alert { color: var(--warn); font-weight: 600; }
+    #log { max-height: 220px; overflow: auto; font: 12px/1.4 ui-monospace, Menlo, monospace; margin: 0; white-space: pre-wrap; }
+    #reading { font: 12px/1.4 ui-monospace, Menlo, monospace; margin: 0; white-space: pre-wrap; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12px; margin-top: 8px; }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+    .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Crawl Rover simulator</h1>
+    <p>The real patrol logic from <code>core/</code>, driving a simulated rover. Section sizes are examples.</p>
+  </header>
+  <main>
+    <section class="card">
+      <canvas id="view" width="1200" height="800"></canvas>
+      <div class="legend">
+        <span><i style="background:#2f6fdf"></i>true path</span>
+        <span><i style="background:#e8890c"></i>rover's own estimate</span>
+        <span><i style="background:#15803d"></i>reading, dew margin &gt; 5 °C</span>
+        <span><i style="background:#d4a017"></i>3–5 °C</span>
+        <span><i style="background:#c2410c"></i>&lt; 3 °C (condensation risk)</span>
+        <span><i style="background:transparent;border:2px solid #0e7490"></i>wet probe</span>
+      </div>
+      <div class="controls">
+        <button id="run" class="primary">Start</button>
+        <button id="reset">Reset</button>
+        <label>Speed
+          <select id="speed">
+            <option value="1">1×</option>
+            <option value="5">5×</option>
+            <option value="20" selected>20×</option>
+            <option value="100">100×</option>
+          </select>
+        </label>
+        <label>Section <select id="layout"></select></label>
+        <label>Seed <input id="seed" type="number" value="1" min="1" /></label>
+        <label>Battery <input id="battery" type="number" value="5.40" step="0.05" min="4.0" max="5.8" /> V</label>
+        <label><input id="lights" type="checkbox" /> Lights on</label>
+        <button id="jam" class="danger">Jam left wheel</button>
+        <button id="clearDamp">Clear damp spots</button>
+        <button id="download">Download readings</button>
+      </div>
+      <p class="hint">Click the floor to add a damp spot (wetter at the centre). Shift-click a spot to remove it. Battery, section and seed apply on Reset.</p>
+    </section>
+    <aside class="side">
+      <div class="card">
+        <h2>Rover</h2>
+        <dl class="stats">
+          <dt>State</dt><dd id="s-state" class="state">-</dd>
+          <dt>Doing</dt><dd id="s-action">-</dd>
+          <dt>Time</dt><dd id="s-time">0:00</dd>
+          <dt>Battery</dt><dd id="s-battery">-</dd>
+          <dt>Readings</dt><dd id="s-readings">0</dd>
+          <dt>Position error</dt><dd id="s-error">-</dd>
+          <dt>Alerts</dt><dd id="s-alerts">none</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h2>Latest reading (MQTT format)</h2>
+        <pre id="reading">-</pre>
+      </div>
+      <div class="card">
+        <h2>Events</h2>
+        <pre id="log"></pre>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="../dist/sim/src/main.js"></script>
+</body>
+</html>

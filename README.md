@@ -1,97 +1,89 @@
 # Crawl Rover
 
-A ~$200, 30 cm, 3D-printable rocker-bogie rover that patrols a crawl space, photographs it,
-and uses an LLM vision model to flag changes (water, cracks, pests, insulation damage)
-week over week.
+Small, camera-free sensor rovers that patrol a crawl space once a week on AA batteries,
+map moisture and condensation risk, and send their readings home for a plain-language
+weekly report.
 
-Inspired by [NASA-JPL's Open Source Rover](https://github.com/nasa-jpl/open-source-rover)
-and Roger Cheng's [Sawppy](https://github.com/Roger-random/Sawppy_Rover). Shrunk, simplified
-and pointed at one boring, useful job.
-
-**Safety by design:** the rover never charges under the house. Its battery pack unplugs
-and is charged by hand, indoors and attended. See [docs/wiring.md](docs/wiring.md).
+One rover per crawl space section. Each one follows the walls of its section, crosses the
+middle a few times, takes a reading every 25 cm, returns to a home corner and sleeps. The
+design borrows from Voyager: long autonomy, a strict power budget, store-and-forward data
+and a safe mode.
 
 ## How it works
 
 ```
- phone / Home Assistant ──► Pi 3 (Docker) ──USB serial──► Pico ──► 6 motors, 4 steering servos
-                               │  camera                    │      encoders, gyro, battery sense
-                               │                            │
-                               ▼                            ▼
-                   teach & repeat route            real-time control + safety stops
-                               │
-                               ▼ (back at the hatch, good Wi-Fi)
-                   photos ──► home server ──► LLM vision diff vs last week ──► alert
+ rover (ESP32-C3, 4x AA) ──ESP-NOW──► relay (ESP32, mains) ──WiFi/MQTT──► red-door
+   sensors, wall following,              mailbox for commands              database, moisture maps,
+   store-and-forward log                                                   anomaly scoring, Claude
+                                                                           weekly report, Home Assistant
 ```
 
-1. **Teach** — drive the route once from a phone; the rover records turns, distances and
-   photo stops. The route starts and ends at the crawl-space hatch.
-2. **Repeat** — each week, plug in a charged pack and start a run. The rover replays the
-   route (`turn_to` + `move` segments holding gyro heading), stopping to photograph each
-   spot. AprilTags at reachable spots reset drift.
-3. **Analyse** — back at the hatch, photos upload and a server compares them with last
-   week's. The Pi then shuts down; you switch off and take the pack to charge.
-
-## Hardware (~$200)
-
-| Part | Est. |
-|---|---|
-| 6× N20 6V gear motors w/ hall encoders | $50 |
-| 4× MG90S metal-gear servos (corner steering) | $15 |
-| 3× TB6612FNG motor drivers | $12 |
-| Raspberry Pi Pico | $5 |
-| MPU6050 IMU | $5 |
-| Pi Camera Module 3 Wide | $35 |
-| LED headlights + MOSFET | $10 |
-| 2× 18650 (reputable seller) + balancing 2S BMS + XT30 + switch + fuse | $25 |
-| 5V 3A + 6V 3A buck converters | $12 |
-| PETG + TPU filament | $25 |
-| 623 bearings, M3 hardware, wire, split loom | $15 |
-| 2S balance charger (skip if you own one) | $25 |
-| Raspberry Pi 3 Model B | (reused) |
-
-Prices are rough estimates; shop around.
+The math on red-door decides what is unusual; Claude only explains it, so the report can't
+invent a problem the data doesn't show.
 
 ## Repo layout
 
 ```
-docs/wiring.md          power path, charging, weekly routine, Pico pin map
-firmware/pico/          MicroPython: main.py, config.py, kinematics.py
-rover/                  Pi 3 software, runs in Docker (app/ in progress)
-tests/                  laptop-runnable tests (python3 tests/test_kinematics.py)
-hardware/               CAD (coming)
+core/             Patrol and safe-mode logic in TypeScript. No hardware, no DOM.
+                  The simulator runs it today; the firmware follows the same state machine.
+sim/              Browser simulator: a 2D crawl space section, a simulated rover with noisy
+                  encoders, drifting gyro and distance sensors, and damp spots you click to place.
+firmware/rover/   ESP32-C3 rover firmware (stage 1+)
+firmware/relay/   ESP32 relay firmware (stage 1+)
+mission-control/  red-door service: MQTT, database, maps, Claude report (stage 4+)
+docs/             Wiring, parts, build notes
+legacy/           The first design (6-wheel camera rover on a Pi 3 + Pico), archived
 ```
 
-## Status
+## Simulator
 
-- [x] Steering + wheel-speed kinematics (Ackermann, 4-wheel steer, spin in place) — tested
-- [x] Pico firmware: motors, servos, encoders, gyro, battery sense, JSON serial protocol
-- [x] Wiring, removable-pack power path, manual charging procedure
-- [x] Docker setup for the Pi 3
-- [ ] Pi app: phone joystick, teach recording, replay, AprilTag drift correction, clean shutdown
-- [ ] Photo upload + LLM comparison service
-- [ ] CAD: rocker, bogie, differential, body, battery bay
-- [ ] First crawl-space run
-
-## Flashing the Pico
-
-Install MicroPython on the Pico, then copy the three files with
-[mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html):
+Needs Node 22+.
 
 ```
-mpremote cp firmware/pico/config.py firmware/pico/kinematics.py firmware/pico/main.py :
-mpremote reset
+npm install       # TypeScript + Node types (dev only)
+npm run build     # compile core + sim (TypeScript)
+npm run sim       # serve the simulator at http://localhost:8080/sim/
+npm test          # core logic + headless patrol tests
+npm run headless  # one full patrol in the terminal, prints a summary
 ```
 
-Keep the rover still for the first second after power-up (gyro calibration). Test with
-`mpremote` or any serial terminal: `{"cmd":"status"}`.
+In the simulator you can place damp spots, jam a wheel, drain the battery or turn the
+crawl space lights on, then watch how the rover and its readings respond. Readings use the
+same JSON shape the rover will send over MQTT, so they can feed mission control before the
+hardware exists.
 
-## Safety
+What the simulator can't tell you: wheel slip on dusty concrete, distance sensors on dark
+surfaces, radio dead spots and real battery drain. Only the real rover shows those.
 
-Lithium cells: use a balancing BMS, the fuse in `docs/wiring.md`, cells from a reputable
-seller, and only charge attended, indoors, at room temperature. You are responsible for
-your build.
+## Hardware (rover 1)
+
+| Part | Pick |
+|---|---|
+| Brain | ESP32-C3 SuperMini (4 MB), a second one for the relay |
+| Drive | 2x GA12-N20 6V 100 RPM Hall-encoder motors, 43 mm wheels, mini ball caster |
+| Motor driver | DRV8833 |
+| Power | 4x AA NiMH (low self-discharge) in a switched holder |
+| Air | SHT40 temperature + humidity |
+| Surface | MLX90614 IR thermometer, pointing down |
+| Distance | 2x VL53L0X (front + right side) |
+| Motion | MPU-6050 |
+| Light | BH1750 |
+| Bumper | Roller-lever microswitch |
+| Water | Two stainless contacts dragged on the floor |
+| Chassis | 3 mm acrylic plate, M3 hardware |
+
+## Build stages
+
+- [ ] 0. Fixed Zigbee leak and humidity sensors
+- [ ] 1. Sensors on the desk talking to red-door
+- [ ] 2. Driving: wall following and straight passes
+- [ ] 3. Patrol and safe mode
+- [ ] 4. Mission control: database, maps, dashboard, Home Assistant
+- [ ] 5. Weekly Claude report
+- [ ] 6. Rovers 2 and 3
+- [ ] 7. Measured battery life
+- On hold: camera add-on (ESP32-CAM), radar (mmWave on the relay)
 
 ## License
 
-Software: MIT (see `LICENSE`). Hardware designs, when added: CERN-OHL-P-2.0.
+Software: MIT (see `LICENSE`).

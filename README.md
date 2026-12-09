@@ -30,7 +30,7 @@ sim/              Browser simulator: a 2D crawl space section, a simulated rover
                   encoders, drifting gyro and distance sensors, and damp spots you click to place.
 firmware/rover/   ESP32-C3 rover firmware (stage 1+)
 firmware/relay/   ESP32 relay firmware (stage 1+)
-mission-control/  red-door service: MQTT, database, maps, Claude report (stage 4+)
+mission-control/  red-door service: MQTT, patrol storage, analysis, weekly Claude report pages
 docs/             Wiring, parts, build notes
 legacy/           The first design (6-wheel camera rover on a Pi 3 + Pico), archived
 ```
@@ -43,8 +43,9 @@ Needs Node 22+.
 npm install       # TypeScript + Node types (dev only)
 npm run build     # compile core + sim (TypeScript)
 npm run sim       # serve the simulator at http://localhost:8080/sim/
-npm test          # core logic + headless patrol tests
+npm test          # core logic, patrols, mission control
 npm run headless  # one full patrol in the terminal, prints a summary
+npm run demo      # 8 simulated weeks over MQTT -> weekly reports in data/demo/reports/
 ```
 
 In the simulator you can place damp spots, jam a wheel, drain the battery or turn the
@@ -78,8 +79,8 @@ surfaces, radio dead spots and real battery drain. Only the real rover shows tho
 - [ ] 1. Sensors on the desk talking to red-door
 - [ ] 2. Driving: wall following and straight passes
 - [ ] 3. Patrol and safe mode
-- [ ] 4. Mission control: database, maps, dashboard, Home Assistant
-- [ ] 5. Weekly Claude report
+- [ ] 4. Mission control: database, maps, dashboard, Home Assistant (first version runs on simulated data)
+- [ ] 5. Weekly Claude report (first version runs on simulated data)
 - [ ] 6. Rovers 2 and 3
 - [ ] 7. Measured battery life
 - On hold: camera add-on (ESP32-CAM), radar (mmWave on the relay)

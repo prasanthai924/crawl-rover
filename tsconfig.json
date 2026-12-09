@@ -13,5 +13,5 @@
     "sourceMap": true,
     "skipLibCheck": true
   },
-  "include": ["core/**/*.ts", "sim/**/*.ts"]
+  "include": ["core/**/*.ts", "sim/**/*.ts", "mission-control/**/*.ts"]
 }

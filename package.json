@@ -7,7 +7,11 @@
     "build": "tsc -p tsconfig.json",
     "sim": "npm run build && node tools/serve.mjs",
     "test": "npm run build && node --test \"dist/**/*.test.js\"",
-    "headless": "npm run build && node dist/sim/src/headless.js"
+    "headless": "npm run build && node dist/sim/src/headless.js",
+    "demo": "npm run build && node dist/mission-control/src/demo.js",
+    "month": "npm run build && node dist/sim/src/month.js",
+    "mission": "npm run build && node dist/mission-control/src/service.js",
+    "broker": "npm run build && node dist/mission-control/src/devbroker.js"
   },
   "engines": {
     "node": ">=22"

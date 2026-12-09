@@ -13,3 +13,6 @@ __pycache__/
 # build output
 node_modules/
 dist/
+
+# patrol data and generated reports
+data/

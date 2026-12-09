@@ -15,6 +15,8 @@ export interface SimOptions {
   rover?: Partial<RoverConfig>;
   /** Control tick, ms. The firmware will run at a similar rate. */
   dtMs?: number;
+  /** Patrol number reported in readings (increments week to week). */
+  patrolNo?: number;
 }
 
 /** Rover body constants (mm, mm/s). */
@@ -74,7 +76,7 @@ export class Simulation {
     this.damp = o.damp ?? [];
     this.rand = rng(o.seed ?? 1);
     this.cfg = { ...DEFAULT_CONFIG, ...o.rover };
-    this.patrol = new Patrol(this.cfg, 1);
+    this.patrol = new Patrol(this.cfg, o.patrolNo ?? 1);
     this.dtMs = o.dtMs ?? 50;
     this.batteryV = o.batteryV ?? 5.4;
     this.lightsOn = o.lightsOn ?? false;
